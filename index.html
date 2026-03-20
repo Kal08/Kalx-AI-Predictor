@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Kalx AI Predictor</title>
+
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600&display=swap" rel="stylesheet">
+
+<style>
+:root {
+  --bg: #0f172a;
+  --card: #1e293b;
+  --text: #ffffff;
+}
+
+.light {
+  --bg: #f1f5f9;
+  --card: #ffffff;
+  --text: #0f172a;
+}
+
+body {
+  margin: 0;
+  font-family: 'Poppins', sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  transition: 0.3s;
+}
+
+/* HEADER */
+header {
+  display: flex;
+  justify-content: space-between;
+  padding: 15px 30px;
+  background: var(--card);
+}
+
+.controls {
+  display: flex;
+  gap: 10px;
+}
+
+/* BUTTONS */
+button {
+  padding: 8px 12px;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+/* TABS */
+.tabs {
+  display: flex;
+  gap: 10px;
+  margin: 20px;
+}
+
+.tab {
+  padding: 10px;
+  background: var(--card);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.active {
+  background: #0ea5e9;
+}
+
+/* SEARCH */
+.search {
+  margin: 20px;
+}
+
+.search input {
+  width: 100%;
+  padding: 10px;
+  border-radius: 8px;
+  border: none;
+}
+
+/* CARD */
+.container {
+  max-width: 900px;
+  margin: auto;
+}
+
+.card {
+  background: var(--card);
+  padding: 15px;
+  border-radius: 12px;
+  margin-bottom: 15px;
+}
+
+/* TEAMS */
+.teams {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.team img {
+  width: 30px;
+}
+
+/* PREDICTION */
+.prediction {
+  margin-top: 10px;
+  background: #0ea5e9;
+  padding: 8px;
+  border-radius: 8px;
+  text-align: center;
+}
+
+/* BAR */
+.bar {
+  height: 6px;
+  background: #334155;
+  border-radius: 6px;
+  margin-top: 5px;
+}
+
+.fill {
+  height: 6px;
+  background: #22c55e;
+  border-radius: 6px;
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <div>⚽ Kalx AI Predictor</div>
+  <div class="controls">
+    <button onclick="toggleTheme()">🌙</button>
+  </div>
+</header>
+
+<!-- TABS -->
+<div class="tabs">
+  <div class="tab active" onclick="setDate(0, this)">Today</div>
+  <div class="tab" onclick="setDate(1, this)">Tomorrow</div>
+</div>
+
+<!-- SEARCH -->
+<div class="search">
+  <input type="text" placeholder="Search team..." oninput="filterMatches(this.value)">
+</div>
+
+<div class="container" id="matches"></div>
+
+<script>
+
+const API_KEY = "aa84758d93700b0a5e368f6c30a211db";
+let allMatches = [];
+
+// THEME TOGGLE
+function toggleTheme() {
+  document.body.classList.toggle("light");
+}
+
+// DATE SWITCH
+function setDate(offset, el) {
+  document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
+  el.classList.add("active");
+
+  const date = new Date();
+  date.setDate(date.getDate() + offset);
+
+  loadMatches(date.toISOString().split("T")[0]);
+}
+
+// FETCH MATCHES
+async function loadMatches(date) {
+  document.getElementById("matches").innerHTML = "Loading...";
+
+  const url = `https://v3.football.api-sports.io/fixtures?date=${date}`;
+
+  const res = await fetch(url, {
+    headers: { "x-apisports-key": API_KEY }
+  });
+
+  const data = await res.json();
+  allMatches = data.response || [];
+
+  displayMatches(allMatches);
+}
+
+// FILTER
+function filterMatches(query) {
+  const filtered = allMatches.filter(m =>
+    m.teams.home.name.toLowerCase().includes(query.toLowerCase()) ||
+    m.teams.away.name.toLowerCase().includes(query.toLowerCase())
+  );
+
+  displayMatches(filtered);
+}
+
+// PREDICTION
+function predict(match) {
+  const h = match.teams.home.id % 100;
+  const a = match.teams.away.id % 100;
+
+  if (h > a) return { text: "Home Win", conf: 60 + h % 30 };
+  if (a > h) return { text: "Away Win", conf: 60 + a % 30 };
+  return { text: "Draw", conf: 50 };
+}
+
+// DISPLAY
+function displayMatches(matches) {
+  const container = document.getElementById("matches");
+  container.innerHTML = "";
+
+  matches.slice(0, 15).forEach(m => {
+    const p = predict(m);
+
+    container.innerHTML += `
+      <div class="card">
+        <div class="teams">
+          <div class="team">
+            <img src="${m.teams.home.logo}">
+            ${m.teams.home.name}
+          </div>
+
+          <div>VS</div>
+
+          <div class="team">
+            <img src="${m.teams.away.logo}">
+            ${m.teams.away.name}
+          </div>
+        </div>
+
+        <div class="prediction">${p.text}</div>
+
+        <div class="bar">
+          <div class="fill" style="width:${p.conf}%"></div>
+        </div>
+      </div>
+    `;
+  });
+}
+
+// INITIAL LOAD
+setDate(0, document.querySelector(".tab"));
+
+</script>
+
+</body>
+</html>
